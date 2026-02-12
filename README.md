@@ -72,7 +72,7 @@ If you're starting fresh, create a directory with all the files from this reposi
 ```bash
 mkdir otel-go-demo
 cd otel-go-demo
-# Copy all files from this project
+git clone https://github.com/sophia-solo/otel-go-demo.git
 ```
 
 ### 2. Start the Stack
