@@ -18,7 +18,7 @@ A complete demonstration of OpenTelemetry instrumentation in Go, with traces, me
 
 ```
 ┌─────────────┐      OTLP/gRPC       ┌──────────────────┐      HTTP      ┌───────────────┐
-│   Go App    │ ──────────────────> │ OTel Collector   │ ────────────> │ Elasticsearch │
+│   Go App    │ ──────────────────>  │ OTel Collector   │ ────────────>  │ Elasticsearch │
 │  (Port 8080)│                      │  (Port 4317)     │                │  (Port 9200)  │
 └─────────────┘                      └──────────────────┘                └───────────────┘
                                               │                                    │
