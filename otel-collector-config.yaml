@@ -1,59 +1,55 @@
 receivers:
+  # Receives data from other Collectors in Agent mode
   otlp:
     protocols:
       grpc:
-        endpoint: 0.0.0.0:4317
+        endpoint: 0.0.0.0:4317 # Listen on all interfaces
       http:
-        endpoint: 0.0.0.0:4318
+        endpoint: 0.0.0.0:4318 # Listen on all interfaces
+
+connectors:
+  elasticapm: {} # Elastic APM Connector
 
 processors:
   batch:
-    timeout: 10s
-    send_batch_size: 1024
-
-  memory_limiter:
-    check_interval: 1s
-    limit_mib: 512
+    send_batch_size: 1000
+    timeout: 1s
+    send_batch_max_size: 1500
+  batch/metrics:
+    send_batch_max_size: 0 # Explicitly set to 0 to avoid splitting metrics requests
+    timeout: 1s
+  elasticapm: {} # Elastic APM Processor
 
 exporters:
-  elasticsearch:
+  debug: {}
+  elasticsearch/otel:
     endpoints:
-      - https://elasticsearch:9200
-    logs_index: app-logs
-    traces_index: app-traces
+      - ${ELASTIC_ENDPOINT} # Will be populated from environment variable
     user: elastic
-    password: ${env:ELASTIC_PASSWORD}
+    password: ${ELASTIC_PASSWORD}
     tls:
-      insecure_skip_verify: false
       ca_file: /usr/share/elasticsearch/config/certs/ca/ca.crt
-
-  debug:
-    verbosity: detailed
-    sampling_initial: 5
-    sampling_thereafter: 200
-
-  prometheus:
-    endpoint: "0.0.0.0:8889"
+    mapping:
+      mode: otel
 
 service:
   pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [batch/metrics]
+      exporters: [debug, elasticsearch/otel]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [debug, elasticapm, elasticsearch/otel]
     traces:
       receivers: [otlp]
-      processors: [memory_limiter, batch]
-      exporters: [elasticsearch, debug]
-
-    metrics:
-      receivers: [otlp]
-      processors: [memory_limiter, batch]
-      exporters: [prometheus, debug]
-
-    logs:
-      receivers: [otlp]
-      processors: [memory_limiter, batch]
-      exporters: [elasticsearch, debug]
-
-  telemetry:
-    logs:
-      level: info
-    metrics:
-      address: :8888
+      processors: [batch, elasticapm]
+      exporters: [debug, elasticapm, elasticsearch/otel]
+    metrics/aggregated-otel-metrics:
+      receivers:
+        - elasticapm
+      processors: [] # No processors defined in the original for this pipeline
+      exporters:
+        - debug
+        - elasticsearch/otel

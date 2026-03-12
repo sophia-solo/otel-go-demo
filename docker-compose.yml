@@ -1,7 +1,7 @@
 version: '3.8'
 services:
   setup:
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.3.1
     user: "0"
     command: >
       bash -c '
@@ -51,7 +51,7 @@ services:
     depends_on:
       setup:
         condition: service_healthy
-    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.3.1
     environment:
       - node.name=elasticsearch
       - cluster.name=docker-cluster
@@ -91,16 +91,16 @@ services:
     depends_on:
       elasticsearch:
         condition: service_healthy
-    image: docker.elastic.co/kibana/kibana:8.11.0
+    image: docker.elastic.co/kibana/kibana:9.3.1
     environment:
       - SERVERNAME=kibana
       - ELASTICSEARCH_HOSTS=https://elasticsearch:9200
       - ELASTICSEARCH_USERNAME=kibana_system
       - ELASTICSEARCH_PASSWORD=${KIBANA_PASSWORD:-changeme}
       - ELASTICSEARCH_SSL_CERTIFICATEAUTHORITIES=config/certs/ca/ca.crt
-      - XPACK_SECURITY_ENCRYPTIONKEY=${ENCRYPTION_KEY:-a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6}
-      - XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY=${ENCRYPTION_KEY:-a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6}
-      - XPACK_REPORTING_ENCRYPTIONKEY=${ENCRYPTION_KEY:-a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6}
+      - XPACK_SECURITY_ENCRYPTIONKEY=${ENCRYPTION_KEY:-<your-encryption-key>}
+      - XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY=${ENCRYPTION_KEY:-<your-encryption-key>}
+      - XPACK_REPORTING_ENCRYPTIONKEY=${ENCRYPTION_KEY:-<your-encryption-key>}
     ports:
       - "5601:5601"
     volumes:
@@ -115,16 +115,21 @@ services:
       retries: 120
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:0.88.0
-    command: ["--config=/etc/otel-collector-config.yaml"]
+    image: elastic/elastic-agent:9.3.1
+    command: ["--config", "/etc/otel-collector-config.yaml"]
     volumes:
       - ./otel-collector-config.yaml:/etc/otel-collector-config.yaml
+      - /:/hostfs:ro
       - certs:/usr/share/elasticsearch/config/certs:ro
     ports:
       - "4317:4317"   # OTLP gRPC receiver
       - "4318:4318"   # OTLP HTTP receiver
+    env_file:
+      - /Users/sophias/IdeaProjects/otel-go-demo/.env
     environment:
-      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD:-changeme}
+      - ELASTIC_AGENT_OTEL=true
+      - HOST_FILESYSTEM=/hostfs
+      - STORAGE_DIR=/usr/share/elastic-agent
     depends_on:
       elasticsearch:
         condition: service_healthy
